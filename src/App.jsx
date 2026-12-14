@@ -5467,11 +5467,16 @@ async function decryptRelayMessage(cryptoKey, rawStr) {
 
 async function sendRelayMessage(topic, cryptoKey, payloadObj) {
   const body = await encryptRelayMessage(cryptoKey, payloadObj);
-  const res = await fetch(`https://ntfy.sh/${topic}`, {
-    method: 'POST',
-    body
-  });
-  if (!res.ok) throw new Error(`Relay HTTP ${res.status}`);
+  let lastErr = null;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      const res = await fetch(`https://ntfy.sh/${topic}`, { method: 'POST', body });
+      if (res.ok) return;
+      lastErr = new Error(`Relay HTTP ${res.status}`);
+    } catch (e) { lastErr = e; }
+    await new Promise((r) => setTimeout(r, 1200 * (attempt + 1)));
+  }
+  throw lastErr || new Error('Relay indisponible');
 }
 
 
