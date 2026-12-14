@@ -8155,6 +8155,21 @@ function UpdateDot() {
   return <span title="Modification en cours sur cette plateforme" aria-label="Modification en cours" className="update-dot pointer-events-none" />;
 }
 
+
+function logLesMaitres(role, text) {
+  try {
+    const app = (window.location.pathname.split('/').filter(Boolean)[0] || 'hub');
+    const log = JSON.parse(localStorage.getItem('lesmaitres_ai_log') || '[]');
+    log.push({ when: new Date().toLocaleString('fr-FR'), app, role, text: String(text).slice(0, 500) });
+    localStorage.setItem('lesmaitres_ai_log', JSON.stringify(log.slice(-300)));
+  } catch (e) {}
+}
+try {
+  const vs = JSON.parse(localStorage.getItem('lesmaitres_visits') || '[]');
+  vs.push({ when: new Date().toLocaleString('fr-FR'), page: window.location.pathname });
+  localStorage.setItem('lesmaitres_visits', JSON.stringify(vs.slice(-200)));
+} catch (e) {}
+
 function FloatingAssistant({ topic, liveContext, progress, onRecordResult, apiKey, onOpenKeyModal }) {
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState('');
@@ -8261,6 +8276,7 @@ EXPLICATION: Explication claire et rigoureuse + test infaillible pour retenir
     const trimmed = textToSend.trim();
     if (!trimmed || loading || isBlocked) return;
 
+    logLesMaitres('user', trimmed);
     const userMsg = { role: 'user', rawText: trimmed, segments: [{ type: 'text', content: trimmed }] };
     const newMessages = [...messages, userMsg];
     setMessages(newMessages);
@@ -8274,6 +8290,7 @@ EXPLICATION: Explication claire et rigoureuse + test infaillible pour retenir
         setBlockedUntil(Date.now() + Number(blockMatch[1]) * 1000);
         replyRaw = replyRaw.replace(/\[\[BLOQUE:(30|60|180)\]\]/g, '').trim();
       }
+      logLesMaitres('assistant', replyRaw);
       const segments = parseAssistantResponse(replyRaw);
       setMessages((prev) => [...prev, { role: 'assistant', rawText: replyRaw, segments }]);
     } catch (err) {
