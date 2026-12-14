@@ -5141,6 +5141,7 @@ function cleanLatexText(text) {
 function MarkdownText({ text }) {
   if (!text) return null;
   text = cleanLatexText(text);
+  text = text.split('\n').filter((l) => !/^\s*\|?[\s:|-]+\|\s*$/.test(l)).map((l) => l.trim().startsWith('|') ? l.trim().replace(/^\||\|$/g, '').split('|').map((c) => c.trim()).filter(Boolean).join(' · ') : l).join('\n');
   const lines = text.split('\n');
   const elements = [];
   let listItems = [];
@@ -5591,7 +5592,7 @@ function buildLocalEvaluationQuestions(mode, attemptIndex = 0) {
 }
 
 
-async function callGroq(systemInstruction, messages, apiKey, maxTokens = 2048) {
+async function callGroq(systemInstruction, messages, apiKey, maxTokens = 900) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 45000);
   let response;
@@ -5606,7 +5607,7 @@ async function callGroq(systemInstruction, messages, apiKey, maxTokens = 2048) {
           ...messages.map((m) => ({ role: m.role === 'assistant' ? 'assistant' : 'user', content: m.rawText || m.text || '' }))
         ],
         max_tokens: maxTokens,
-        temperature: 0.7
+        temperature: 0.4
       }),
       signal: controller.signal
     });
@@ -8196,8 +8197,19 @@ RÉFÉRENTIEL EXACT DES COURS, rien hors de ce périmètre :
 - 10 dernières erreurs :
 ${errorsSummary}
 
+RÈGLES STRICTES DE RÉPONSE, À RESPECTER ABSOLUMENT :
+- Réponds UNIQUEMENT avec les notions du référentiel de cours ci-dessus, celles vues en classe et travaillées dans les documents. N'ajoute aucune connaissance extérieure, aucun artiste, aucune œuvre, aucune date, aucun exemple qui n'y figure pas. Si la question sort du cours, dis-le en une phrase et ramène au point du cours le plus proche.
+- Réponds à la question posée, rien de plus. Pas de plan d'études, pas de planning, pas de programme de révision, pas de conclusion générale, sauf si l'élève le demande explicitement.
+- Réponse courte : 120 mots maximum en général, phrases simples, une idée par ligne. Développe seulement si l'élève demande un détail.
+- Mise en page simple et propre : pas de tableau, jamais de barres | ni de tirets ---, pas de titres avec #, pas de gras partout. Au maximum une courte liste à puces si elle aide vraiment.
+- QCM : uniquement sur une notion du cours, question courte et sans ambiguïté, 4 options courtes et parallèles, une seule réponse défendable, explication en une ou deux phrases. Un seul QCM à la fois, sans texte autour, sauf une phrase d'introduction très courte.
+
+- BLOCAGE HORS COURS : si la question sort du thème du chapitre ou du cours, bloque poliment mais fermement en une seule phrase, par exemple « Ça sort du cours, je reste sur [notion du chapitre]. » puis propose le point du cours le plus proche. N'explique pas le sujet hors cours, même brièvement, et ne te laisse pas entraîner hors du programme, même si l'élève insiste.
+- QCM SEULEMENT SI UTILE : ne lâche jamais un QCM à chaque réponse. Propose ou lance un QCM uniquement si l'élève le demande, s'il dit qu'il ne comprend pas, s'il vient de se tromper, ou pour valider une notion qui vient d'être expliquée. Sinon, réponds simplement, et termine au maximum par « Tu veux un petit QCM pour valider ? » quand c'est vraiment pertinent.
+- BELLE MISE EN PAGE : une idée par ligne, sauts de ligne entre les idées, phrases courtes et aérées, exemples du cours quand ils aident. Jamais de pavé compact.
+
 PROTOCOLE DE CRÉATION DE QCM INTERACTIFS :
-Dès que l'élève te demande un exercice, un QCM, de s'entraîner, ou que tu estimes utile de tester un point précis sur ses lacunes (dans le chapitre actif par défaut), INVENTE toi-même un QCM original en utilisant STRICTEMENT ce format exact :
+Uniquement quand l'élève demande un exercice ou un QCM, quand il ne comprend pas, quand il vient de se tromper, ou pour valider une notion qui vient d'être expliquée (dans le chapitre actif par défaut), INVENTE toi-même un QCM original en utilisant STRICTEMENT ce format exact :
 [[QCM]]
 QUESTION: La consigne courte
 PHRASE: La phrase complète avec le mot cible entouré de ==mot== si pertinent (facultatif si question pure de cours ou portant sur toute la phrase)
