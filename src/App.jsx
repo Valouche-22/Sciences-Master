@@ -6331,8 +6331,8 @@ export default function App() {
                 ))}
               </nav>
 
-              <UpdateDot />
               <div className="flex items-center gap-0.5 shrink-0">
+                <UpdateDot />
                 <a
                   href="https://valouche-22.github.io/Les-Maitres/"
                   className="p-2 rounded-full text-stone-400 hover:text-[#1C1917] hover:bg-stone-200/60 transition"
@@ -8152,7 +8152,7 @@ function UpdateDot() {
     return () => { alive = false; clearInterval(id); };
   }, []);
   if (!updating) return null;
-  return <span title="Modification en cours sur cette plateforme" aria-label="Modification en cours" className="fixed top-1.5 left-1/2 -translate-x-1/2 z-[60] w-2 h-2 rounded-full bg-orange-500 animate-pulse pointer-events-none" />;
+  return <span title="Modification en cours sur cette plateforme" aria-label="Modification en cours" className="update-dot pointer-events-none" />;
 }
 
 function FloatingAssistant({ topic, liveContext, progress, onRecordResult, apiKey, onOpenKeyModal }) {

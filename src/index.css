@@ -7,3 +7,13 @@
     -webkit-tap-highlight-color: transparent;
   }
 }
+
+@keyframes updateDotPulse {
+  0%, 100% { opacity: 0.25; box-shadow: 0 0 2px 0 rgba(249,115,22,0.35); }
+  50% { opacity: 1; box-shadow: 0 0 8px 3px rgba(249,115,22,0.75), 0 0 16px 6px rgba(249,115,22,0.35); }
+}
+.update-dot {
+  width: 7px; height: 7px; border-radius: 9999px; background: #f97316;
+  margin: 0 2px; flex-shrink: 0;
+  animation: updateDotPulse 2.2s ease-in-out infinite;
+}
