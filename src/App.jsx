@@ -6331,6 +6331,7 @@ export default function App() {
                 ))}
               </nav>
 
+              <UpdateDot />
               <div className="flex items-center gap-0.5 shrink-0">
                 <a
                   href="https://valouche-22.github.io/Les-Maitres/"
@@ -8132,10 +8133,41 @@ function ChatQcmCard({ qcm, onAnswered, onFollowUp }) {
   );
 }
 
+
+function UpdateDot() {
+  const [updating, setUpdating] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    const repo = window.location.pathname.split('/').filter(Boolean)[0] || '';
+    const check = async () => {
+      try {
+        const res = await fetch('https://valouche-22.github.io/Les-Maitres/status.json?t=' + Date.now(), { cache: 'no-store' });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (alive) setUpdating(Array.isArray(data.updating) && data.updating.includes(repo));
+      } catch {}
+    };
+    check();
+    const id = setInterval(check, 30000);
+    return () => { alive = false; clearInterval(id); };
+  }, []);
+  if (!updating) return null;
+  return <span title="Modification en cours sur cette plateforme" aria-label="Modification en cours" className="fixed top-1.5 left-1/2 -translate-x-1/2 z-[60] w-2 h-2 rounded-full bg-orange-500 animate-pulse pointer-events-none" />;
+}
+
 function FloatingAssistant({ topic, liveContext, progress, onRecordResult, apiKey, onOpenKeyModal }) {
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
+  const [blockedUntil, setBlockedUntil] = useState(0);
+  const [nowTick, setNowTick] = useState(Date.now());
+  useEffect(() => {
+    if (!blockedUntil) return;
+    const id = setInterval(() => setNowTick(Date.now()), 500);
+    return () => clearInterval(id);
+  }, [blockedUntil]);
+  const blockSecondsLeft = Math.max(0, Math.ceil((blockedUntil - nowTick) / 1000));
+  const isBlocked = blockSecondsLeft > 0;
   const [messages, setMessages] = useState([
     {
       role: 'assistant',
@@ -8208,6 +8240,8 @@ RÈGLES STRICTES DE RÉPONSE, À RESPECTER ABSOLUMENT :
 - QCM SEULEMENT SI UTILE : ne lâche jamais un QCM à chaque réponse. Propose ou lance un QCM uniquement si l'élève le demande, s'il dit qu'il ne comprend pas, s'il vient de se tromper, ou pour valider une notion qui vient d'être expliquée. Sinon, réponds simplement, et termine au maximum par « Tu veux un petit QCM pour valider ? » quand c'est vraiment pertinent.
 - BELLE MISE EN PAGE : une idée par ligne, sauts de ligne entre les idées, phrases courtes et aérées, exemples du cours quand ils aident. Jamais de pavé compact.
 
+- ESCALADE HORS COURS : première question hors cours, tolère et redirige gentiment en une phrase, sans expliquer le sujet. Si l'élève insiste ou repose une question hors cours ensuite, bloque fermement : réponds en une phrase courte du type « Conversation bloquée une minute, on reste sur le cours. » et termine ta réponse par le marqueur caché [[BLOQUE:30]], [[BLOQUE:60]] ou [[BLOQUE:180]] selon la gravité : 30 secondes pour une insistance légère, 60 secondes pour une insistance claire, 180 secondes si l'élève force malgré un blocage précédent. Le marqueur est invisible pour l'élève, ne l'explique jamais, ne l'utilise jamais pour une question dans le cours.
+
 PROTOCOLE DE CRÉATION DE QCM INTERACTIFS :
 Uniquement quand l'élève demande un exercice ou un QCM, quand il ne comprend pas, quand il vient de se tromper, ou pour valider une notion qui vient d'être expliquée (dans le chapitre actif par défaut), INVENTE toi-même un QCM original en utilisant STRICTEMENT ce format exact :
 [[QCM]]
@@ -8223,7 +8257,7 @@ EXPLICATION: Explication claire et rigoureuse + test infaillible pour retenir
 
   const sendMessage = async (textToSend) => {
     const trimmed = textToSend.trim();
-    if (!trimmed || loading) return;
+    if (!trimmed || loading || isBlocked) return;
 
     const userMsg = { role: 'user', rawText: trimmed, segments: [{ type: 'text', content: trimmed }] };
     const newMessages = [...messages, userMsg];
@@ -8232,7 +8266,12 @@ EXPLICATION: Explication claire et rigoureuse + test infaillible pour retenir
     setLoading(true);
 
     try {
-      const replyRaw = await callGeminiWithBackoff(buildSystemPrompt(), newMessages.slice(-10), apiKey);
+      let replyRaw = await callGeminiWithBackoff(buildSystemPrompt(), newMessages.slice(-10), apiKey);
+      const blockMatch = replyRaw.match(/\[\[BLOQUE:(30|60|180)\]\]/);
+      if (blockMatch) {
+        setBlockedUntil(Date.now() + Number(blockMatch[1]) * 1000);
+        replyRaw = replyRaw.replace(/\[\[BLOQUE:(30|60|180)\]\]/g, '').trim();
+      }
       const segments = parseAssistantResponse(replyRaw);
       setMessages((prev) => [...prev, { role: 'assistant', rawText: replyRaw, segments }]);
     } catch (err) {
@@ -8399,12 +8438,12 @@ EXPLICATION: Explication claire et rigoureuse + test infaillible pour retenir
             type="text"
             value={input}
             onChange={(e) => setInput(e.target.value)}
-            placeholder="Pose une question ou demande un exercice..."
+            placeholder={isBlocked ? `Conversation bloquée, encore ${blockSecondsLeft} s...` : "Pose une question ou demande un exercice..."} disabled={isBlocked}
             className="flex-1 bg-white border border-[#E7E5E0] rounded-2xl px-3.5 py-2 text-xs text-[#1C1917] placeholder:text-stone-400 focus:outline-none focus:border-indigo-400"
           />
           <button
             type="submit"
-            disabled={loading || !input.trim()}
+            disabled={loading || isBlocked || !input.trim()}
             className="p-2.5 sm:p-2 rounded-2xl bg-[#1C1917] hover:bg-stone-800 disabled:opacity-40 text-white transition"
             aria-label="Envoyer"
           >
