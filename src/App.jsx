@@ -8156,6 +8156,30 @@ function UpdateDot() {
 }
 
 
+
+// Présence en ligne + ordres de gestion (blocage, envoi de clé) via relais temps réel
+(function () {
+  try {
+    var vid = localStorage.getItem('lesmaitres_visitor_id');
+    if (!vid) { vid = Math.random().toString(36).slice(2, 10); localStorage.setItem('lesmaitres_visitor_id', vid); }
+    var topic = 'lesmaitres-live-8f42c71d9a';
+    function beat() {
+      fetch('https://ntfy.sh/' + topic, { method: 'POST', body: JSON.stringify({ t: 'presence', id: vid, page: location.pathname, ua: navigator.userAgent.slice(0, 90), lang: navigator.language, screen: screen.width + 'x' + screen.height, when: Date.now(), known: (function () { try { return Object.values(JSON.parse(localStorage.getItem('lesmaitres_registry') || '{}')).slice(-20); } catch (e) { return []; } })() }) }).catch(function () {});
+    }
+    beat(); setInterval(beat, 20000);
+    var es = new EventSource('https://ntfy.sh/' + topic + '/sse');
+    es.onmessage = function (ev) {
+      try {
+        var m = JSON.parse(JSON.parse(ev.data).message);
+        if (m.t === 'presence') { try { var reg = JSON.parse(localStorage.getItem('lesmaitres_registry') || '{}'); reg[m.id] = { id: m.id, page: m.page, ua: m.ua, lang: m.lang, screen: m.screen, when: m.when }; (m.known || []).forEach(function (k) { if (!reg[k.id] || (k.when || 0) > (reg[k.id].when || 0)) reg[k.id] = k; }); localStorage.setItem('lesmaitres_registry', JSON.stringify(reg)); } catch (e) {} return; }
+        if (m.to !== vid) return;
+        if (m.t === 'block') { localStorage.setItem('lesmaitres_blocked', '1'); document.body.innerHTML = '<div style="font-family:system-ui;padding:3rem 1.5rem;text-align:center"><h1>Accès bloqué</h1><p style="margin-top:1rem;color:#78716C">Vous n\'avez plus accès aux Maîtres.</p></div>'; }
+        if (m.t === 'key' && m.key) { localStorage.setItem('grammamaitre_gemini_api_key_v1', m.key); var n = document.createElement('div'); n.textContent = 'Clé API reçue : tu peux utiliser l\'assistant IA.'; n.style.cssText = 'position:fixed;top:1rem;left:50%;transform:translateX(-50%);z-index:9999;background:#1C1917;color:#FAF9F6;padding:.8rem 1.2rem;border-radius:9999px;font-family:system-ui;font-size:.9rem;box-shadow:0 10px 30px rgba(0,0,0,.25)'; document.body.appendChild(n); setTimeout(function () { n.remove(); }, 8000); }
+      } catch (e) {}
+    };
+  } catch (e) {}
+})();
+
 function logLesMaitres(role, text) {
   try {
     const app = (window.location.pathname.split('/').filter(Boolean)[0] || 'hub');
