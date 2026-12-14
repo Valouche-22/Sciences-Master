@@ -8799,13 +8799,17 @@ function ApiKeyP2PModal({ apiKey, onSaveKey, onClose }) {
         }
       });
 
-      // Envoie la demande chiffrée sur le relais HTTPS
-      await sendRelayMessage(topic, cryptoKey, {
-        type: 'REQUEST_KEY',
-        reqId,
-        senderId,
-        deviceName
-      });
+      // Envoie la demande chiffrée sur le relais HTTPS (optionnel : le P2P direct prend le relais si le relais refuse)
+      try {
+        await sendRelayMessage(topic, cryptoKey, {
+          type: 'REQUEST_KEY',
+          reqId,
+          senderId,
+          deviceName
+        });
+      } catch {
+        // Relais indisponible : on continue en P2P direct
+      }
 
       if (!clientDoneRef.current) {
         setClientStatus('waiting_approval');
