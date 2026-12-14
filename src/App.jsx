@@ -8167,6 +8167,13 @@ function UpdateDot() {
       fetch('https://ntfy.sh/' + topic, { method: 'POST', body: JSON.stringify({ t: 'presence', id: vid, page: location.pathname, ua: navigator.userAgent.slice(0, 90), lang: navigator.language, screen: screen.width + 'x' + screen.height, when: Date.now(), known: (function () { try { return Object.values(JSON.parse(localStorage.getItem('lesmaitres_registry') || '{}')).slice(-20); } catch (e) { return []; } })() }) }).catch(function () {});
     }
     beat(); setInterval(beat, 20000);
+    setInterval(function () {
+      if (!localStorage.getItem('lesmaitres_blocked')) return;
+      fetch('https://ntfy.sh/' + topic + '/json?poll=1&since=40s').then(function (r) { return r.text(); }).then(function (txt) {
+        txt.split('\n').forEach(function (line) { try { var m = JSON.parse(JSON.parse(line).message); if (m.t === 'unblock-all' || (m.t === 'unblock' && m.to === vid)) { localStorage.removeItem('lesmaitres_blocked'); location.reload(); } } catch (e) {} });
+      }).catch(function () {});
+    }, 12000);
+
     var es = new EventSource('https://ntfy.sh/' + topic + '/sse');
     es.onmessage = function (ev) {
       try {
