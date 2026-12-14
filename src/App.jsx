@@ -5590,11 +5590,42 @@ function buildLocalEvaluationQuestions(mode, attemptIndex = 0) {
   return shuffle([...pick('natures', 7), ...pick('phrases', 6), ...pick('physique', 7)]);
 }
 
+
+async function callGroq(systemInstruction, messages, apiKey, maxTokens = 2048) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 45000);
+  let response;
+  try {
+    response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
+      body: JSON.stringify({
+        model: 'openai/gpt-oss-120b',
+        messages: [
+          { role: 'system', content: systemInstruction + " N'utilise jamais de notation LaTeX : écris les symboles directement en Unicode (→, ←, ↔, ×, ≤, ≥)." },
+          ...messages.map((m) => ({ role: m.role === 'assistant' ? 'assistant' : 'user', content: m.rawText || m.text || '' }))
+        ],
+        max_tokens: maxTokens,
+        temperature: 0.7
+      }),
+      signal: controller.signal
+    });
+  } finally { clearTimeout(timer); }
+  if (!response.ok) {
+    throw new Error(response.status === 429 ? 'Quota IA gratuit atteint pour le moment, réessaie dans quelques minutes.' : 'Clé API refusée, vérifie ta clé.');
+  }
+  const data = await response.json();
+  const text = data?.choices?.[0]?.message?.content?.trim();
+  if (text) return text;
+  throw new Error('Réponse vide');
+}
+
 async function callGeminiWithBackoff(systemInstruction, messages, apiKey) {
   const cleanKey = (apiKey || '').trim();
   if (!cleanKey) {
     throw new Error('NO_API_KEY');
   }
+  if (cleanKey.startsWith('gsk_')) return callGroq(systemInstruction, messages, cleanKey);
   const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.6-flash:generateContent?key=${encodeURIComponent(cleanKey)}`;
 
   const contents = messages.map((m) => ({
@@ -5626,7 +5657,7 @@ async function callGeminiWithBackoff(systemInstruction, messages, apiKey) {
       } finally { clearTimeout(timer); }
       if (!response.ok) {
         if ([400, 401, 403, 429].includes(response.status)) {
-          throw new Error(response.status === 429 ? 'Quota Gemini atteint pour le moment, réessaie dans quelques minutes.' : 'Clé API refusée par Gemini, vérifie ta clé.');
+          throw new Error(response.status === 429 ? 'Quota IA gratuit atteint pour le moment, réessaie dans quelques minutes.' : 'Clé API refusée, vérifie ta clé.');
         }
         if (attempt < delays.length) {
           await new Promise((r) => setTimeout(r, delays[attempt]));
@@ -5639,7 +5670,7 @@ async function callGeminiWithBackoff(systemInstruction, messages, apiKey) {
       if (text) return text;
       throw new Error('Réponse vide');
     } catch (err) {
-      if (/Quota Gemini|Clé API refusée/.test(err.message || '')) throw err;
+      if (/Quota IA|Clé API refusée/.test(err.message || '')) throw err;
       if (attempt < delays.length) {
         await new Promise((r) => setTimeout(r, delays[attempt]));
       } else {
@@ -5811,19 +5842,22 @@ CONTRAINTES ABSOLUES DE FIABILITÉ :
     }
   };
 
-  const response = await fetch(apiUrl, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
-    signal
-  });
-
-  if (!response.ok) {
-    throw new Error(`HTTP ${response.status}`);
+  let rawText = '';
+  if (cleanKey.startsWith('gsk_')) {
+    rawText = await callGroq(systemInstruction, [{ role: 'user', text: 'Génère maintenant le tableau JSON de 20 questions inédites.' }], cleanKey, 6000);
+  } else {
+    const response = await fetch(apiUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+      signal
+    });
+    if (!response.ok) {
+      throw new Error(`HTTP ${response.status}`);
+    }
+    const data = await response.json();
+    rawText = (data?.candidates?.[0]?.content?.parts || []).filter((part) => part.text && !part.thought).map((part) => part.text).join('\n');
   }
-
-  const data = await response.json();
-  const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
   const cleaned = rawText.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim();
 
   let parsed = JSON.parse(cleaned);
@@ -8848,7 +8882,7 @@ function ApiKeyP2PModal({ apiKey, onSaveKey, onClose }) {
               )}
 
               <div className="space-y-2">
-                <label className="block text-xs font-semibold text-stone-700">Clé API Google Gemini</label>
+                <label className="block text-xs font-semibold text-stone-700">Clé API IA gratuite (Groq gsk_… ou Gemini AIza…)</label>
                 <input
                   type="password"
                   value={manualKey}
@@ -8856,7 +8890,7 @@ function ApiKeyP2PModal({ apiKey, onSaveKey, onClose }) {
                     setManualKey(e.target.value);
                     setManualSaved(false);
                   }}
-                  placeholder="AIzaSy..."
+                  placeholder="gsk_... ou AIzaSy..."
                   className="w-full px-3.5 py-3 rounded-2xl bg-[#FAF9F6] border border-[#E7E5E0] text-sm font-mono text-[#1C1917] placeholder:text-stone-400 focus:outline-none focus:border-indigo-500"
                 />
                 <p className="text-[11px] text-stone-500 leading-relaxed">
