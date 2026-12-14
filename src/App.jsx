@@ -6744,7 +6744,7 @@ function StepPlayer({ step, totalSteps, onClose, onComplete, onRecordResult, onC
       return;
     }
     if (card.type === 'memo') {
-      onContextChange({ screen: `Étape ${step.id} : ${step.title} (Mémo)`, exercise: null });
+      onContextChange({ screen: `Étape ${step.id} : ${step.title} (Mémo)`, exercise: { type: 'memo', sentence: card.title || step.title, target: step.title, prompt: 'Mémo affiché à l\'écran', options: [], userChoice: null, correctAnswer: card.body || card.text || '' } });
       return;
     }
     if (card.type === 'ardoise') {
@@ -8241,6 +8241,8 @@ RÈGLES STRICTES DE RÉPONSE, À RESPECTER ABSOLUMENT :
 - BELLE MISE EN PAGE : une idée par ligne, sauts de ligne entre les idées, phrases courtes et aérées, exemples du cours quand ils aident. Jamais de pavé compact.
 
 - ESCALADE HORS COURS : première question hors cours, tolère et redirige gentiment en une phrase, sans expliquer le sujet. Si l'élève insiste ou repose une question hors cours ensuite, bloque fermement : réponds en une phrase courte du type « Conversation bloquée une minute, on reste sur le cours. » et termine ta réponse par le marqueur caché [[BLOQUE:30]], [[BLOQUE:60]] ou [[BLOQUE:180]] selon la gravité : 30 secondes pour une insistance légère, 60 secondes pour une insistance claire, 180 secondes si l'élève force malgré un blocage précédent. Le marqueur est invisible pour l'élève, ne l'explique jamais, ne l'utilise jamais pour une question dans le cours.
+
+- QUESTION EN COURS : tu connais l'exercice ou la question affichée à l'écran, indiqué ci-dessus avec sa consigne, ses choix et la bonne réponse. Si l'élève parle de « cette question », « cet exercice », « je comprends pas » ou demande la réponse, parle directement de cette question précise, sans lui demander de la recopier. S'il demande la réponse, donne-la clairement avec une explication courte. S'il demande de l'aide sans la réponse, donne un indice qui mène à la bonne réponse sans la dire.
 
 PROTOCOLE DE CRÉATION DE QCM INTERACTIFS :
 Uniquement quand l'élève demande un exercice ou un QCM, quand il ne comprend pas, quand il vient de se tromper, ou pour valider une notion qui vient d'être expliquée (dans le chapitre actif par défaut), INVENTE toi-même un QCM original en utilisant STRICTEMENT ce format exact :
